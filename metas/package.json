@@ -1,0 +1,24 @@
+{
+  "name": "mis-metas",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/page.tsx --bundle --minify --jsx=automatic --target=es2020 --outfile=app.js --legal-comments=inline",
+    "check": "tsc --noEmit --strict --skipLibCheck --lib ES2022,DOM --module ESNext --moduleResolution bundler --target ES2020 --jsx react-jsx --allowImportingTsExtensions src/page.tsx",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "start": "node --experimental-strip-types server.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "1.31.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "esbuild": "0.28.0",
+    "typescript": "5.9.3"
+  }
+}
