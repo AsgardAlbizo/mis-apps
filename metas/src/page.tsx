@@ -419,6 +419,11 @@ export default function App() {
   return (
     <>
       <header>
+        {!server && (
+          <div className="wrap apps-row">
+            <a className="apps-back" href="../">Mis apps</a>
+          </div>
+        )}
         <div className="wrap head">
           <span className="brand">
             <Target size={27} strokeWidth={2.2} />
