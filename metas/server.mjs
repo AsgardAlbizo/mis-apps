@@ -52,6 +52,11 @@ export function makeHandler(board, port) {
     ["/styles.css", "text/css"],
     ["/app.js", "text/javascript"],
     ["/favicon.svg", "image/svg+xml"],
+    ["/favicon.png", "image/png"],
+    ["/apple-touch-icon.png", "image/png"],
+    ["/icon-192.png", "image/png"],
+    ["/icon-512.png", "image/png"],
+    ["/manifest.webmanifest", "application/manifest+json"],
   ]);
   return async function handler(req, res) {
     res.setHeader("Cache-Control", "no-store");
@@ -101,7 +106,12 @@ export function makeHandler(board, port) {
       }
       const file = path === "/" ? "/index.html" : path;
       if (req.method !== "GET" || !files.has(file)) return reply(404, null);
-      let body = readFileSync(new URL("." + file, import.meta.url), "utf8");
+      const resource = new URL("." + file, import.meta.url);
+      if (files.get(file) === "image/png") {
+        res.writeHead(200, { "Content-Type": "image/png" });
+        return res.end(readFileSync(resource));
+      }
+      let body = readFileSync(resource, "utf8");
       if (file === "/index.html")
         body = body
           .replace('data-storage="local"', 'data-storage="server"')
