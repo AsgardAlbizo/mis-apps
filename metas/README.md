@@ -1,10 +1,10 @@
 # Mis metas
 
-Tablero para organizar compras, pagos, ahorro, viajes y proyectos en pesos mexicanos. El planificador semanal de la carpeta superior es independiente.
+Tablero para organizar compras, pagos, ahorro, viajes y proyectos en pesos mexicanos. El planificador semanal de la carpeta `semana/` es independiente.
 
 ## Abrir en GitHub Pages
 
-Añade `metas/` a la dirección del planificador. La aplicación ya está compilada. Todos sus recursos usan rutas relativas.
+En la [portada de Mis apps](../), abre **Mis metas** o entra directamente a `metas/`. La aplicación ya está compilada. Todos sus recursos usan rutas relativas.
 
 - Prueba las tarjetas de ejemplo. Al crear tu primera meta se retiran todas las de muestra.
 - En **Nueva meta** indica el importe y cuánto has apartado. La fecha objetivo es opcional.
