@@ -1,6 +1,6 @@
 # Mis apps
 
-[Portada](https://asgardalbizo.github.io/Mis-apps/) · [Mi semana](https://asgardalbizo.github.io/Mis-apps/semana/) · [Mis metas](https://asgardalbizo.github.io/Mis-apps/metas/)
+[Portada](https://asgardalbizo.github.io/mis-apps/) · [Mi semana](https://asgardalbizo.github.io/mis-apps/semana/) · [Mis metas](https://asgardalbizo.github.io/mis-apps/metas/)
 
 La raíz del repositorio contiene el menú. Cada aplicación tiene su propia carpeta, su página de inicio y su ícono.
 
