@@ -80,16 +80,64 @@ function render() {
           ? stats(db, deckId, statMode, statApproach)
           : files(db);
 }
-function go(page = 'home', id = '') {
+// Solo se guardan rutas. El historial de navegación nunca restaura una copia
+// del progreso ni de las respuestas de la sesión.
+const root = { page: 'home', id: '', parents: [] };
+let route = root;
+function showRoute(next) {
+  route = next;
+  dialog.close();
   $('#notice').hidden = true;
   session = null;
-  tab = page;
-  deckId = id;
+  tab = route.page;
+  deckId = route.id;
   statMode = '';
   statApproach = '';
-  filter = { deck: id };
+  filter = { deck: deckId };
+  if (route.page === 'review') {
+    tab = 'home';
+    deckId = route.parents.at(-1);
+    const ids = reviewQueue(route.id);
+    if (!ids.length) return history.back();
+    session = { ids, pos: 0, item: prepare(db, ids[0]), retries: 0 };
+  }
   render();
   window.scrollTo(0, 0);
+}
+function reviewQueue(id) {
+  const ids = branch(db.decks, id);
+  return queue(db)
+    .filter((x) => ids.has(x.c.deck))
+    .map((x) => x.c.id);
+}
+function restoreRoute() {
+  const next = history.state?.study || root;
+  if (next.id && !byId(db.decks, next.id)) {
+    // Un mazo eliminado puede seguir en el historial de Adelante.
+    return history.back();
+  }
+  showRoute(next);
+}
+function backBy(steps) {
+  return new Promise((resolve) => {
+    window.addEventListener('popstate', resolve, { once: true });
+    history.go(-steps);
+  });
+}
+function go(page = 'home', id = '') {
+  if (page === 'home') {
+    // Los botones de regreso consumen los mismos pasos que el gesto de iOS.
+    const index = route.parents.lastIndexOf(id);
+    if (index >= 0) return backBy(route.parents.length - index);
+  }
+  if (page === route.page && id === route.id) return showRoute(route);
+  // Cambiar entre pestañas secundarias ocupa un único paso de regreso.
+  const push = route.page === 'home';
+  const parents = push ? [...route.parents, route.id] : route.parents;
+  const study = { page, id, parents };
+  if (push) history.pushState({ study }, '');
+  else history.replaceState({ study }, '');
+  showRoute(study);
 }
 async function commit(next) {
   rev = await save(next, rev);
@@ -144,12 +192,10 @@ function erase(ids, cardIds) {
   for (const k of ['cards', 'history', 'progress']) next[k] = next[k].filter((e) => !cardIds.has(e.id));
   return next;
 }
-function finish() {
+async function finish() {
   const count = session.pos,
     retries = session.retries;
-  session = null;
-  render();
-  window.scrollTo(0, 0);
+  await backBy(1);
   if (count)
     modal(
       'Sesión terminada',
@@ -217,21 +263,8 @@ async function action(b) {
       await commit(erase(new Set(), new Set([id])));
       render();
       return;
-    case 'start': {
-      $('#notice').hidden = true;
-      const ids = branch(db.decks, id);
-      const list = queue(db)
-        .filter((x) => ids.has(x.c.deck))
-        .map((x) => x.c.id);
-      if (!list.length) {
-        render();
-        return;
-      }
-      session = { ids: list, pos: 0, item: prepare(db, list[0]), retries: 0 };
-      render();
-      window.scrollTo(0, 0);
-      return;
-    }
+    case 'start':
+      return go('review', id);
     case 'choose':
       reveal(session.item, session.item.options[Number(id)]);
       render();
@@ -242,15 +275,15 @@ async function action(b) {
       render();
       return;
     case 'quit':
-      session = null;
-      render();
-      return;
+      return backBy(1);
     case 'grade': {
+      const active = session;
       const { c, format, correct, shown } = session.item;
       if (!shown) return;
       const next = copy(db);
       record(next, c, format, Number(id), correct);
       await commit(next);
+      if (active !== session) return render();
       if (id === '0' || correct === false) session.retries++;
       if (++session.pos >= session.ids.length) return finish();
       session.item = prepare(db, session.ids[session.pos]);
@@ -276,7 +309,7 @@ async function action(b) {
     case 'applyBackup':
       await commit(plan.next);
       plan = null;
-      go();
+      await go();
       message('Copia restaurada.');
       return;
   }
@@ -321,7 +354,7 @@ async function submit(form) {
       )
         throw Error('Ya hay un mazo con este nombre en este nivel.');
       await commit(next);
-      if (!id) go('home', d.id);
+      if (!id) await go('home', d.id);
       else render();
       message('Mazo guardado.');
       return;
@@ -382,7 +415,7 @@ async function submit(form) {
     case 'confirmImport':
       await commit(plan.next);
       plan = null;
-      go();
+      await go();
       message('Importación completada.');
       return;
   }
@@ -452,6 +485,8 @@ async function init() {
     }),
   );
   dark.addEventListener('change', theme);
+  if (!history.state?.study) history.replaceState({ study: root }, '');
+  window.addEventListener('popstate', restoreRoute);
   function refresh() {
     if (!busy && !session && !dialog.open && tab === 'home' && !document.hidden) render();
   }
@@ -460,7 +495,7 @@ async function init() {
   window.addEventListener('pageshow', (e) => {
     if (e.persisted && !session && !dialog.open) location.reload();
   });
-  render();
+  restoreRoute();
 }
 init().catch((e) => {
   main.innerHTML = `<h2>No se pudo abrir Mi estudio</h2><p>${esc(e.message)}. Comprueba que este navegador permita guardar datos y recarga la página.</p>`;
