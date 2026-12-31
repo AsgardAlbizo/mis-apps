@@ -1,0 +1,158 @@
+{
+  "schema": "mi-estudio/v1",
+  "decks": [
+    {
+      "id": "prep",
+      "name": "Preposiciones",
+      "category": "Inglés · C1",
+      "color": 0
+    },
+    {
+      "id": "coll",
+      "name": "Colocaciones",
+      "category": "Inglés · C1",
+      "color": 1
+    },
+    {
+      "id": "words",
+      "name": "Matices de significado",
+      "category": "Inglés · C1",
+      "color": 2
+    }
+  ],
+  "cards": [
+    {
+      "id": "c1-prep-1",
+      "deck": "prep",
+      "type": "cloze",
+      "front": "All parties must comply ___ the terms of the agreement.",
+      "answers": ["with"],
+      "distractors": ["to", "for", "in", "on", "of"],
+      "modes": ["choice4", "choice6", "open"],
+      "explanation": "Comply with + norma, condición u obligación.",
+      "translation": "Todas las partes deben cumplir con las condiciones del acuerdo.",
+      "tags": ["preposiciones"],
+      "level": "C1"
+    },
+    {
+      "id": "c1-prep-2",
+      "deck": "prep",
+      "type": "cloze",
+      "front": "The passengers are entitled ___ a full refund.",
+      "answers": ["to"],
+      "distractors": ["for", "with", "in", "on", "of"],
+      "modes": ["choice4", "choice6", "open"],
+      "explanation": "Be entitled to + aquello a lo que se tiene derecho.",
+      "translation": "Los pasajeros tienen derecho a un reembolso completo.",
+      "tags": ["preposiciones"],
+      "level": "C1"
+    },
+    {
+      "id": "c1-prep-3",
+      "deck": "prep",
+      "type": "cloze",
+      "front": "His findings are consistent ___ the available evidence.",
+      "answers": ["with"],
+      "distractors": ["to", "for", "in", "on", "of"],
+      "modes": ["choice4", "choice6", "open"],
+      "explanation": "Consistent with indica compatibilidad entre dos cosas.",
+      "translation": "Sus hallazgos concuerdan con la evidencia disponible.",
+      "tags": ["preposiciones"],
+      "level": "C1"
+    },
+    {
+      "id": "c1-prep-4",
+      "deck": "prep",
+      "type": "cloze",
+      "front": "These plants are particularly vulnerable ___ frost.",
+      "answers": ["to"],
+      "distractors": ["for", "with", "in", "on", "of"],
+      "modes": ["choice4", "choice6", "open"],
+      "explanation": "Vulnerable to introduce aquello que puede causar daño.",
+      "translation": "Estas plantas son especialmente sensibles a las heladas.",
+      "tags": ["preposiciones"],
+      "level": "C1"
+    },
+    {
+      "id": "c1-prep-5",
+      "deck": "prep",
+      "type": "cloze",
+      "front": "We will reconsider the proposal in light ___ the new evidence.",
+      "answers": ["of"],
+      "distractors": ["to", "for", "with", "in", "on"],
+      "modes": ["choice4", "choice6", "open"],
+      "explanation": "In light of significa «a la luz de».",
+      "translation": "Reconsideraremos la propuesta a la luz de las nuevas pruebas.",
+      "tags": ["preposiciones"],
+      "level": "C1"
+    },
+    {
+      "id": "c1-balance",
+      "deck": "coll",
+      "type": "choice",
+      "front": "Employers must ___ a balance between privacy and security. (lograr o mantener un equilibrio)",
+      "answers": ["strike", "find", "achieve", "maintain"],
+      "distractors": ["do", "perform", "commit", "meet", "pay"],
+      "modes": ["choice4", "choice6", "open"],
+      "explanation": "Strike a balance between A and B expresa que se busca un equilibrio.",
+      "examples": ["The editor struck a balance between clarity and precision."],
+      "tags": ["trabajo"]
+    },
+    {
+      "id": "c1-force",
+      "deck": "coll",
+      "type": "open",
+      "front": "Completa con una expresión de tres palabras que signifique «entrar en vigor». The rules will ___ in May.",
+      "answers": ["come into force", "enter into force", "come into effect", "enter into effect"],
+      "explanation": "Estas construcciones indican cuándo empiezan a surtir efecto las normas.",
+      "tags": ["jurídico"]
+    },
+    {
+      "id": "c1-reach",
+      "deck": "coll",
+      "type": "reversible",
+      "front": "Reach an agreement",
+      "back": "Llegar a un acuerdo",
+      "examples": ["Both sides reached an agreement on Friday."],
+      "tags": ["negociación"]
+    },
+    {
+      "id": "c1-strategy",
+      "deck": "coll",
+      "type": "cloze",
+      "front": "We need to come ___ a new strategy. (idear)",
+      "answers": ["up with"],
+      "distractors": ["across", "by", "away from"],
+      "modes": ["choice4", "open"],
+      "explanation": "Come up with a strategy significa idearla. Come across a strategy significa encontrarla por casualidad."
+    },
+    {
+      "id": "c1-economic",
+      "deck": "words",
+      "type": "basic",
+      "front": "Economic vs. economical",
+      "back": "Economic se refiere a la economía. Economical indica que algo ahorra recursos.",
+      "examples": ["economic growth", "an economical car"],
+      "notes": "Ambas palabras pueden traducirse como «económico».",
+      "tags": ["matices"],
+      "source": "Ejemplo de Mi estudio"
+    },
+    {
+      "id": "c1-doubt",
+      "deck": "words",
+      "type": "open",
+      "manual": true,
+      "front": "Explica con tus palabras qué significa “Take it with a pinch of salt”.",
+      "answers": ["Tomarlo con cierta reserva."],
+      "explanation": "La expresión aconseja mantener cierto escepticismo. Acepta una paráfrasis equivalente."
+    },
+    {
+      "id": "c1-infer",
+      "deck": "words",
+      "type": "basic",
+      "front": "¿Qué diferencia hay entre imply e infer?",
+      "back": "Quien habla da a entender algo (imply). Quien escucha lo deduce (infer).",
+      "examples": ["What did the author imply?", "What can the reader infer?"]
+    }
+  ]
+}

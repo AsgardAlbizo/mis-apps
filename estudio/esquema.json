@@ -1,0 +1,358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://asgardalbizo.github.io/mis-apps/estudio/esquema.json",
+  "title": "Mi estudio · Contenido v1",
+  "description": "Para crear o actualizar tarjetas. La aplicación también valida referencias, duplicados y posibles coincidencias entre respuestas y distractores.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "cards"],
+  "properties": {
+    "schema": {
+      "const": "mi-estudio/v1"
+    },
+    "decks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/deck"
+      }
+    },
+    "cards": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/card"
+      }
+    }
+  },
+  "anyOf": [
+    {
+      "required": ["cards"],
+      "properties": {
+        "cards": {
+          "minItems": 1
+        }
+      }
+    },
+    {
+      "required": ["decks"],
+      "properties": {
+        "decks": {
+          "minItems": 1
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,119}$"
+    },
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "deck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "$ref": "#/$defs/text"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "category": {
+          "type": "string"
+        },
+        "color": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        }
+      }
+    },
+    "card": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "deck", "type", "front"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "deck": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": ["basic", "reversible", "choice", "open", "cloze"]
+        },
+        "front": {
+          "$ref": "#/$defs/text"
+        },
+        "back": {
+          "type": "string"
+        },
+        "answers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          },
+          "uniqueItems": true
+        },
+        "distractors": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          },
+          "uniqueItems": true
+        },
+        "explanation": {
+          "type": "string"
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "translation": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          }
+        },
+        "level": {
+          "type": "string"
+        },
+        "modes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": ["front", "reverse", "choice4", "choice6", "open"]
+          }
+        },
+        "manual": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": ["basic"]
+              }
+            }
+          },
+          "then": {
+            "required": ["back"],
+            "properties": {
+              "back": {
+                "$ref": "#/$defs/text"
+              },
+              "modes": {
+                "const": ["front"]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": ["reversible"]
+              }
+            }
+          },
+          "then": {
+            "required": ["back"],
+            "properties": {
+              "back": {
+                "$ref": "#/$defs/text"
+              },
+              "modes": {
+                "minItems": 2,
+                "items": {
+                  "enum": ["front", "reverse"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": ["open", "choice", "cloze"]
+              }
+            }
+          },
+          "then": {
+            "required": ["answers"],
+            "properties": {
+              "answers": {
+                "minItems": 1
+              },
+              "modes": {
+                "items": {
+                  "enum": ["choice4", "choice6", "open"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": ["choice"]
+              }
+            }
+          },
+          "then": {
+            "required": ["distractors"],
+            "properties": {
+              "modes": {
+                "contains": {
+                  "enum": ["choice4", "choice6"]
+                }
+              },
+              "distractors": {
+                "minItems": 3
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": ["open"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "modes": {
+                "contains": {
+                  "const": "open"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": ["cloze"]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "front": {
+                "pattern": "_{3,}",
+                "not": {
+                  "pattern": "_{3,}[^_][\\s\\S]*_{3,}"
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["modes"],
+            "properties": {
+              "modes": {
+                "contains": {
+                  "const": "choice4"
+                }
+              }
+            }
+          },
+          "then": {
+            "required": ["distractors"],
+            "properties": {
+              "distractors": {
+                "minItems": 3
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["modes"],
+            "properties": {
+              "modes": {
+                "contains": {
+                  "const": "choice6"
+                }
+              }
+            }
+          },
+          "then": {
+            "required": ["distractors"],
+            "properties": {
+              "distractors": {
+                "minItems": 5
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": ["manual"],
+            "properties": {
+              "manual": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "type": {
+                "enum": ["cloze", "choice", "open"]
+              },
+              "modes": {
+                "contains": {
+                  "const": "open"
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "choice"
+                }
+              }
+            },
+            "then": {
+              "required": ["modes"]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

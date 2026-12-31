@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es-MX">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#f7f7fc" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Mi estudio" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"
+    />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="icon" href="./apple-touch-icon.png" />
+    <link rel="stylesheet" href="./styles.css" />
+    <title>Mi estudio</title>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <div class="row tools">
+          <a href="../" class="back">Mis apps</a>
+          <div class="row" id="tools"></div>
+        </div>
+        <div class="row navrow">
+          <h1>Mi estudio</h1>
+          <nav aria-label="Secciones"></nav>
+        </div>
+      </div>
+    </header>
+    <main class="wrap"><p>Cargando mazos…</p></main>
+    <dialog aria-labelledby="heading"></dialog>
+    <div role="status" id="notice" hidden></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
