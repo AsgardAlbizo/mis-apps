@@ -686,17 +686,30 @@ footer button:only-child {
   padding: clamp(20px, 5vw, 42px);
   text-align: center;
 }
-.exercise-meta:has(.level) {
-  display: grid;
-  grid-template-columns: minmax(3rem, 1fr) auto minmax(3rem, 1fr);
+.exercise-meta, .badges {
+  display: flex;
   align-items: center;
-  column-gap: 6px;
+  gap: 6px;
+  flex-wrap: wrap;
 }
-.exercise-meta small {
-  grid-column: 2;
+.exercise-meta {
+  justify-content: space-between;
+  text-align: left;
+}
+.badges {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+.view-count {
+  color: var(--ink);
+  background: var(--tint);
+  padding: 2px 9px;
+  font-size: .78rem;
+  line-height: 1.4;
+  font-weight: 600;
+  border-radius: 999px;
 }
 .level {
-  justify-self: end;
   max-width: 100%;
   padding: 2px 9px;
   border-radius: 999px;

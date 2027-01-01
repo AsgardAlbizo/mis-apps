@@ -1,4 +1,4 @@
-import { lineage, pathOf, prefs, formats, types, branch } from './model.js';
+import { byId, viewSummary, lineage, pathOf, prefs, formats, types, branch } from './model.js';
 export const esc = (s) =>
   String(s ?? '')
     .replaceAll('&', '&amp;')
@@ -105,7 +105,16 @@ export function deckEditor(db, d = { ...prefs }, parent = '') {
 }
 export function cardEditor(db, c = {}, deckId) {
   const m = c.modes || [];
+  const progress = c.id && byId(db.progress, c.id);
+  const views = progress && viewSummary(db);
   return `<form id="cardForm" data-id="${c.id || ''}">
+  ${
+    progress
+      ? `<div><small>${num(views.count(c.id), 'día de estudio', 'días de estudio')}${views.paused.has(c.id) ? ' · En pausa' : ''}</small>
+  ${tick('unlimited', 'Seguir repasando sin límite', progress.unlimited)}
+  ${views.paused.has(c.id) ? '<small>Marca la opción y guarda para retomar los repasos desde la fecha programada.</small>' : ''}</div>`
+      : ''
+  }
   ${select('deck', 'Ubicación', deckOptions(db.decks, c.deck || deckId))}
   ${select('type', 'Tipo de tarjeta', options(types, c.type))}
   ${area('front', 'Pregunta o anverso', c.front, 'required')}

@@ -1,4 +1,4 @@
-import { types, formats, prefs, byId, label, fold, pathOf, empty } from './model.js';
+import { orders, types, formats, prefs, byId, label, fold, pathOf, empty } from './model.js';
 
 export const schema = 'mi-estudio/v1';
 export const backupSchema = 'mi-estudio/backup/v1';
@@ -159,7 +159,9 @@ export function restore(raw) {
   check(raw?.schema === backupSchema, 'No es un respaldo de Mi estudio v1.');
   const data = raw.data;
   fields(data, Object.keys(empty()));
-  const { theme, history, progress } = data;
+  const { theme, history, progress, order = empty().order, viewLimit = empty().viewLimit } = data;
+  number(viewLimit, 0, 9999, 'límite de vistas');
+  check(typeof order === 'string' && Object.hasOwn(orders, order), 'Orden de estudio inválido.');
   check(['light', 'dark', 'system'].includes(theme), 'Tema inválido.');
   const decks = rows(data.decks, (x) => deck(x, true), 'mazo'),
     cards = rows(data.cards, card, 'tarjeta');
@@ -189,7 +191,9 @@ export function restore(raw) {
     totals.set(e.id, (totals.get(e.id) || 0) + 1);
   }
   for (const p of progress) {
-    fields(p, ['id', 'interval', 'count', 'due', 'streak', 'minutes']);
+    fields(p, ['id', 'interval', 'count', 'due', 'streak', 'minutes', 'unlimited']);
+    if (Object.hasOwn(p, 'unlimited'))
+      check(typeof p.unlimited === 'boolean', 'Excepción de vistas inválida.');
     check(
       totals.has(p.id) && lastDue.get(p.id) === p.due && totals.get(p.id) === p.count,
       'Historial y progreso incompatibles.',
@@ -201,7 +205,7 @@ export function restore(raw) {
     totals.delete(p.id);
   }
   check(!totals.size, 'Faltan registros de progreso.');
-  return { theme, decks, cards, progress, history };
+  return { theme, decks, cards, progress, history, order, viewLimit };
 }
 
 // Una vista previa es una propuesta en memoria. Ni los datos ni el historial se escriben hasta confirmar.

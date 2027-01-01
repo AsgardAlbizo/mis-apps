@@ -296,3 +296,81 @@ test('Los respaldos antiguos conservan el progreso y los límites personalizados
   copy.decks[0].totalReview = -1;
   assert.throws(() => restore(backup(copy)), /totalReview/);
 });
+
+test('El orden de la sesión respeta los cupos, los temas y la prioridad de los repasos vencidos', () => {
+  const db = course();
+  const [first, second, later] = db.cards;
+  record(db, second, 'front', 2, null, now - 86400000);
+  record(db, first, 'front', 2, null, now - 86400000 - 10000);
+  record(db, later, 'front', 2, null, now);
+  const ids = () => queue(db, now, 'v').map((x) => x.c.id);
+  const reviews = ids();
+  assert.equal(reviews.length, 11);
+  assert.deepEqual(reviews.slice(0, 2), [first.id, second.id]);
+  assert.ok(!reviews.includes(later.id));
+  db.order = 'fresh';
+  assert.deepEqual(ids(), [...reviews.slice(2), ...reviews.slice(0, 2)]);
+  db.order = 'random';
+  assert.deepEqual(ids().sort(), reviews.slice().sort());
+  assert.equal(restore(backup(db)).order, 'random');
+  assert.ok(!('order' in content(db)));
+  delete db.order;
+  assert.equal(restore(backup(db)).order, 'reviews');
+  db.order = 'bad';
+  assert.throws(() => restore(backup(db)), /Orden/);
+});
+test('Una vista por fecha local aunque se reintente, se recargue o se omitan días', () => {
+  const db = init(),
+    c = db.cards[0];
+  const view = (at) => prepare(db, c.id, at).view;
+  assert.equal(view(now).number, 1);
+  assert.ok(view(now).first);
+  assert.equal(db.history.length, 0);
+  record(db, c, 'choice4', 0, false, now);
+  assert.equal(view(now + 300000).number, 1);
+  assert.ok(view(now + 300000).retry);
+  record(db, c, 'choice4', 1, true, now + 300000);
+  record(db, c, 'choice4', 2, true, now + 1500000);
+  assert.equal(db.history.length, 3);
+  const nextDay = new Date(2026, 4, 6).getTime();
+  assert.equal(view(nextDay).number, 2);
+  assert.equal(view(nextDay + 86400000 * 5).number, 2);
+  assert.equal(prepare(restore(backup(db)), c.id, nextDay).view.number, 2);
+  record(db, c, 'choice4', 0, false, nextDay);
+  assert.equal(view(nextDay + 300000).number, 2);
+  assert.equal(view(nextDay + 86400000).number, 3);
+});
+
+test('El límite pausa la tarjeta sin borrarla y permite retomar su programación', () => {
+  const db = init(),
+    c = db.cards[0];
+  db.viewLimit = 2;
+  const tomorrow = new Date(2026, 4, 6, 8, 30).getTime();
+  const view = (at) => study({ pos: 0, ids: [c.id], item: prepare(db, c.id, at) });
+  assert.match(view(now), />Nueva</);
+  record(db, c, 'choice4', 2, true, now);
+  assert.match(view(tomorrow), />Vista 2 de 2</);
+  record(db, c, 'choice4', 0, false, tomorrow);
+  assert.equal(queue(db, tomorrow + 300000)[0].c.id, c.id);
+  assert.match(view(tomorrow + 300000), />Vista 2 de 2</);
+  record(db, c, 'choice4', 2, true, tomorrow + 300000);
+  const due = db.progress[0].due;
+  assert.ok(!queue(db, due).some((i) => i.c.id === c.id));
+  assert.ok(!queue(db, due, c.deck).some((i) => i.c.id === c.id));
+  const copy = restore(structuredClone(backup(db)));
+  assert.deepEqual(copy, db);
+  copy.progress[0].unlimited = true;
+  assert.equal(queue(restore(backup(copy)), due)[0].c.id, c.id);
+  assert.equal(copy.history.length, 3);
+  copy.progress[0].unlimited = 'true';
+  assert.throws(() => restore(backup(copy)), /inválida/);
+  db.viewLimit = 3;
+  assert.equal(queue(db, due)[0].c.id, c.id);
+  db.viewLimit = 0;
+  assert.ok(view(due).includes('>Vista 3<'));
+  assert.equal(queue(db, due)[0].c.id, c.id);
+  db.viewLimit = -1;
+  assert.throws(() => restore(backup(db)), /límite/);
+  delete db.viewLimit;
+  assert.equal(restore(backup(db)).viewLimit, 20);
+});

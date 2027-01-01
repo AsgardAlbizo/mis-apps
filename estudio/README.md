@@ -141,7 +141,18 @@ La jerarquía es **Mazo → Sección → Tema**. Puedes crear subtemas si necesi
 - Al abrir una sección o un tema, el contador muestra cuántas tarjetas podrías estudiar allí con el cupo restante del mazo. Los contadores de temas hermanos no se suman. Si quedan 3 plazas, puedes usarlas en cualquier tema con cupo.
 - Al abrir datos o respaldos anteriores, el antiguo valor de 60 repasos pasa a 50. Se respetan los demás valores configurados. Puedes volver a elegir 60.
 
-Los pendientes se sirven por vencimiento antes de las nuevas. Los reintentos del mismo día no consumen cupo adicional. Cada sesión toma las tarjetas disponibles al iniciarla. Vuelve a **Mazos** para iniciar otra cuando haya vencido el intervalo.
+### Orden y vistas de cada tarjeta
+
+En **Preferencias** puedes cambiar dos ajustes generales. Ambos se conservan en los respaldos completos.
+
+- **Orden de las tarjetas** permite empezar por los repasos (opción inicial), empezar por las nuevas o mezclar todas al azar al iniciar la sesión. Se aplican primero los cupos del mazo y del tema. En los dos órdenes fijos, los repasos siguen el orden de vencimiento.
+- **Días de estudio por tarjeta** admite 20 por defecto, cualquier entero entre 1 y 9999 o 0 para desactivar el límite. Es independiente de los cupos diarios. Al cambiarlo se tiene en cuenta todo el historial anterior.
+
+La primera presentación dice **Nueva**. La vista se registra al valorar la tarjeta. Los reintentos del mismo día conservan el mismo número y no consumen otra plaza. En la siguiente fecha local en que se estudie, la etiqueta indica **Vista 2 de 20**. El historial conserva todos los intentos por separado.
+
+Al alcanzar el límite, la tarjeta queda en pausa después de los reintentos que correspondan ese mismo día. Las valoraciones que la dejarán en pausa muestran **Pausa**. Para exceptuar una tarjeta ve a **Biblioteca → Solo tarjetas en pausa**, ábrela, marca **Seguir repasando sin límite** y guarda. Se conserva su fecha de repaso, por lo que volverá a estar disponible cuando le corresponda. También puedes subir o quitar el límite general.
+
+Cada sesión toma las tarjetas disponibles al iniciarla. Vuelve a **Mazos** para iniciar otra cuando haya vencido el intervalo.
 
 La app guarda el repaso al tocar una de las cuatro valoraciones. El resultado automático se registra por separado. Un error vuelve en cinco minutos con cualquier valoración. La respuesta manual queda sin calificación automática. Los intervalos se calculan localmente con una regla de crecimiento por tarjeta.
 

@@ -1,5 +1,6 @@
 import {
   dailyPlan,
+  viewSummary,
   label,
   day,
   unique,
@@ -65,11 +66,14 @@ export function overview(db, deckId) {
   const { items: due, limited } = plan.select(deckId);
   const current = d && level(db.decks, d.parent);
   let next = Infinity;
-  for (const c of cards) next = Math.min(next, progress.get(c.id)?.due || 0);
+  for (const c of cards)
+    if (!plan.views.paused.has(c.id)) next = Math.min(next, progress.get(c.id)?.due || 0);
   const sub = db.decks.filter((x) => x.parent === (deckId || null));
   const maxed = limited
     ? 'El cupo se renueva a medianoche.'
-    : 'Siguiente repaso: ' + date(next === Infinity ? Date.now() : next);
+    : next === Infinity
+      ? 'Todas las tarjetas están en pausa. Puedes reactivarlas en Biblioteca.'
+      : 'Siguiente repaso: ' + date(next);
   return (
     (d
       ? btn(
@@ -112,18 +116,22 @@ export function overview(db, deckId) {
       .join('')}</div>` +
     (d
       ? title('Tarjetas ' + current.of, btn('library', 'Buscar', 'search', 'link', d.id)) +
-        cardList(db, owned, progress)
+        cardList(db, owned, plan.views, progress)
       : !sub.length
         ? `<p class="empty">También puedes importar un archivo desde Archivos.</p>`
         : '')
   );
 }
-function cardList(db, cards, progress = new Map(db.progress.map((s) => [s.id, s]))) {
+function cardList(db, cards, views, progress = new Map(db.progress.map((s) => [s.id, s]))) {
   return `<div class="list">${
     cards
       .map((c) => {
         const s = progress.get(c.id),
-          status = !s ? 'Nueva' : s.due <= Date.now() ? 'Pendiente' : date(s.due);
+          status = !s
+            ? 'Nueva'
+            : (views.paused.has(c.id) ? 'En pausa' : s.due <= Date.now() ? 'Pendiente' : date(s.due)) +
+              ' · ' +
+              num(views.count(c.id), 'vista');
         return `<button class="item" data-a="card" data-id="${c.id}"><span class="grow">
       <small>${esc(pathOf(db.decks, c.deck))} · ${types[c.type]} · ${status}</small><b>${esc(c.front)}</b>
       ${c.tags.length ? `<small>${esc(c.tags.map((t) => '#' + t).join(' '))}</small>` : ''}</span>${icon('edit')}</button>`;
@@ -166,20 +174,22 @@ export function library(db, f) {
       ),
     )}
     ${select('type', 'Formato', opt('', 'Todos', f.type) + options(types, f.type))}
-  </div></form><div id="results">${results(db, f)}</div>`
+  </div>${tick('paused', 'Solo tarjetas en pausa', f.paused)}</form><div id="results">${results(db, f)}</div>`
   );
 }
 export function results(db, f) {
-  const ids = branch(db.decks, f.deck);
+  const ids = branch(db.decks, f.deck),
+    views = viewSummary(db);
   const cards = db.cards.filter(
     (c) =>
       ids.has(c.deck) &&
+      (!f.paused || views.paused.has(c.id)) &&
       (!f.type || c.type === f.type) &&
       (!f.tag || c.tags.includes(f.tag)) &&
       (!f.category || byId(db.decks, c.deck).category === f.category) &&
       (!f.q || label(Object.values(c).flat().join(' ')).includes(label(f.q))),
   );
-  return `<p>${available(cards.length)}</p>` + cardList(db, cards);
+  return `<p>${available(cards.length)}</p>` + cardList(db, cards, views);
 }
 export function stats(db, deckId, mode, approach) {
   const ids = branch(db.decks, deckId),

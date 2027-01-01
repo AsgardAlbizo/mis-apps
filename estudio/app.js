@@ -1,4 +1,17 @@
-import { byId, branch, day, empty, label, pathOf, queue, record, uid, unique } from './model.js';
+import {
+  shouldPause,
+  orders,
+  byId,
+  branch,
+  day,
+  empty,
+  label,
+  pathOf,
+  queue,
+  record,
+  uid,
+  unique,
+} from './model.js';
 import { card, deck, content, backup, restore, csv, parseCSV, preview } from './transfer.js';
 import { connect, save } from './storage.js';
 import {
@@ -224,6 +237,9 @@ async function action(b) {
         'Preferencias',
         `<form id="settings">
       ${select('theme', 'Apariencia', options({ system: 'Según el sistema', light: 'Claro', dark: 'Oscuro' }, db.theme))}
+      ${select('order', 'Orden de las tarjetas', options(orders, db.order))}
+      <div><label>Días de estudio por tarjeta<input name="viewLimit" value="${esc(db.viewLimit)}" type="number" inputmode="numeric" min="0" max="9999" required></label>
+      <small>0 para estudiar sin límite. La primera vez cuenta como un día. Al llegar al límite, la tarjeta se pausa. Puedes reactivarla en Biblioteca.</small></div>
       <small>Usa los tres puntos del mazo para cambiar el límite diario compartido. En cada tema puedes ajustar su propio límite.</small>
       <p>Los datos se guardan en este navegador. En Archivos puedes descargar un respaldo con tu progreso.</p>
       ${foot('Guardar')}</form>`,
@@ -292,10 +308,13 @@ async function action(b) {
       const { c, format, correct, shown } = session.item;
       if (!shown) return;
       const next = copy(db);
-      record(next, c, format, Number(id), correct);
+      const now = Date.now(),
+        { view } = session.item;
+      const scheduled = record(next, c, format, Number(id), correct, now);
       await commit(next);
       if (active !== session) return render();
-      if (id === '0' || correct === false) session.retries++;
+      if (scheduled.minutes && !shouldPause(view.limit, view.number, scheduled, day(now)))
+        session.retries++;
       if (++session.pos >= session.ids.length) return finish();
       session.item = prepare(db, session.ids[session.pos]);
       render();
@@ -406,6 +425,11 @@ async function submit(form) {
       });
       if (next.cards.some((x) => x.id !== id && x.deck === c.deck && label(x.front) === label(c.front)))
         throw Error('Ese anverso ya existe en el mazo.');
+      const progress = byId(next.progress, id);
+      if (progress) {
+        if (v.unlimited) progress.unlimited = true;
+        else delete progress.unlimited;
+      }
       if (id) Object.assign(byId(next.cards, id), c);
       else next.cards.push(c);
       await commit(next);
@@ -415,7 +439,7 @@ async function submit(form) {
       return;
     }
     case 'settings':
-      await commit({ ...db, theme: v.theme });
+      await commit({ ...db, theme: v.theme, order: v.order, viewLimit: +v.viewLimit });
       render();
       return;
     case 'written':
@@ -447,7 +471,7 @@ async function perform(fn) {
 async function init() {
   const loaded = await connect();
   if (loaded) {
-    db = loaded.data;
+    db = { ...empty(), ...loaded.data };
     db.decks = db.decks.map((d) => deck(d, true));
     rev = loaded.rev;
   } else {

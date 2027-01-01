@@ -26,7 +26,20 @@ export const prefs = {
   punctuation: false,
   spaces: false,
 };
-export const empty = () => ({ decks: [], cards: [], progress: [], history: [], theme: 'system' });
+export const orders = {
+  reviews: 'Primero los repasos',
+  fresh: 'Primero las nuevas',
+  random: 'Orden aleatorio',
+};
+export const empty = () => ({
+  decks: [],
+  cards: [],
+  progress: [],
+  history: [],
+  theme: 'system',
+  order: 'reviews',
+  viewLimit: 20,
+});
 export const uid = () => crypto.randomUUID();
 export const unique = (items) => Array.from(new Set(items));
 export const byId = (items, id) => items.find((item) => item.id === id);
@@ -128,11 +141,53 @@ export function record(db, c, format, grade, correct, at = Date.now()) {
     due: next.due,
     first: !prev,
   });
+  return next;
+}
+// Los intentos siguen alimentando el historial y la programación. La vista
+// de la tarjeta se calcula con las fechas locales que ya guardó el historial.
+export function studyDates(history, id) {
+  const dates = new Map();
+  for (const event of history) {
+    if (id !== undefined && event.id !== id) continue;
+    if (!dates.has(event.id)) dates.set(event.id, new Set());
+    dates.get(event.id).add(event.day);
+  }
+  return dates;
+}
+function viewLimit(db, progress) {
+  return progress?.unlimited ? 0 : (db.viewLimit ?? empty().viewLimit);
+}
+export function currentView(db, id, now = Date.now(), progress = byId(db.progress, id)) {
+  const dates = studyDates(db.history, id).get(id);
+  const today = day(now);
+  return {
+    limit: viewLimit(db, progress),
+    number: dates ? dates.size + (dates.has(today) ? 0 : 1) : 1,
+    first: !dates,
+    retry: !!dates?.has(today),
+  };
+}
+// Una valoración con intervalo corto permite terminar el reintento del
+// mismo día, aunque se haya alcanzado la última vista.
+export function shouldPause(limit, count, progress, today, seenToday = true) {
+  return limit > 0 && count >= limit && !(progress.minutes && seenToday && day(progress.due) === today);
+}
+export function viewSummary(db, now = Date.now()) {
+  const dates = studyDates(db.history);
+  const today = day(now),
+    paused = new Set();
+  const count = (id) => dates.get(id)?.size || 0;
+  for (const p of db.progress) {
+    const cap = viewLimit(db, p);
+    if (shouldPause(cap, count(p.id), p, today, dates.get(p.id)?.has(today) ?? false)) paused.add(p.id);
+  }
+  return { count, paused };
 }
 // Una vista previa no reserva plazas. Solo la primera valoración del día consume
 // cupo en la ubicación de la tarjeta y en el mazo que la contiene.
 export function dailyPlan(db, now = Date.now()) {
   const today = day(now);
+  const views = viewSummary(db, now);
   const roots = new Map(db.decks.map((d) => [d.id, lineage(db.decks, d.id)[0]]));
   const done = new Set(),
     local = new Map(),
@@ -153,6 +208,7 @@ export function dailyPlan(db, now = Date.now()) {
   for (const c of db.cards) {
     const s = progress.get(c.id);
     if (s) {
+      if (views.paused.has(c.id)) continue;
       if (s.due <= now) pending.push({ c, s });
     } else {
       // Alternar temas en las sesiones conjuntas, manteniendo el orden de cada tema.
@@ -200,8 +256,12 @@ export function dailyPlan(db, now = Date.now()) {
     });
     return { items, limited };
   }
-  return { select, remaining };
+  return { select, remaining, views };
 }
 export function queue(db, now = Date.now(), scope = '') {
-  return dailyPlan(db, now).select(scope).items;
+  // Ordenar una sola vez al empezar, después de aplicar los cupos y vencimientos.
+  const items = dailyPlan(db, now).select(scope).items;
+  if (db.order === 'random') return shuffle(items);
+  if (db.order === 'fresh') return items.filter((x) => !x.s).concat(items.filter((x) => x.s));
+  return items;
 }
