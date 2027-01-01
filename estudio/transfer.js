@@ -37,6 +37,8 @@ const deckFields = ['id', 'name', 'parent', 'category', 'color'];
 export function deck(x, full = false) {
   fields(x, full ? [...deckFields, ...Object.keys(prefs)] : deckFields);
   const d = { ...prefs, category: '', parent: null, color: 0, ...x };
+  // Datos y respaldos anteriores a los límites compartidos.
+  if (!Object.hasOwn(x, 'totalReview') && x.limitReview === 60) d.limitReview = prefs.limitReview;
   id(d.id);
   d.name = str(d.name, 'nombre', true);
   d.category = str(d.category);
@@ -49,7 +51,7 @@ export function deck(x, full = false) {
   );
   for (const k of ['matchCase', 'punctuation', 'spaces'])
     check(typeof d[k] === 'boolean', 'Ajuste inválido: ' + k);
-  for (const k of ['limitNew', 'limitReview']) number(d[k], 0, 9999, k);
+  for (const k of ['limitNew', 'limitReview', 'totalNew', 'totalReview']) number(d[k], 0, 9999, k);
   number(d.threshold, 1, 10, 'racha');
   return d;
 }

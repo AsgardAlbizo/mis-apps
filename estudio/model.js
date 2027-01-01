@@ -19,7 +19,9 @@ export const prefs = {
   fixed: 'default',
   threshold: 2,
   limitNew: 10,
-  limitReview: 60,
+  limitReview: 50,
+  totalNew: 20,
+  totalReview: 100,
   matchCase: false,
   punctuation: false,
   spaces: false,
@@ -37,17 +39,22 @@ export function fold(s, settings = prefs) {
   return v;
 }
 export const isRight = (c, s, p) => c.answers.some((answer) => fold(answer, p) === fold(s, p));
-export function pathOf(decks, id) {
+export function lineage(decks, id) {
   const path = [],
     seen = new Set();
   while (id) {
     const d = byId(decks, id);
     if (!d || seen.has(id)) throw Error('Jerarquía de mazos inválida.');
     seen.add(id);
-    path.unshift(d.name);
+    path.unshift(d);
     id = d.parent;
   }
-  return path.join(' / ');
+  return path;
+}
+export function pathOf(decks, id) {
+  return lineage(decks, id)
+    .map((d) => d.name)
+    .join(' / ');
 }
 export function branch(decks, id) {
   if (!id) return new Set(decks.map((d) => d.id));
@@ -122,28 +129,79 @@ export function record(db, c, format, grade, correct, at = Date.now()) {
     first: !prev,
   });
 }
-export function queue(db, now = Date.now()) {
-  const today = day(now),
-    done = new Set(),
-    usage = new Map();
+// Una vista previa no reserva plazas. Solo la primera valoración del día consume
+// cupo en la ubicación de la tarjeta y en el mazo que la contiene.
+export function dailyPlan(db, now = Date.now()) {
+  const today = day(now);
+  const roots = new Map(db.decks.map((d) => [d.id, lineage(db.decks, d.id)[0]]));
+  const done = new Set(),
+    local = new Map(),
+    shared = new Map();
+  const add = (map, key) => map.set(key, (map.get(key) || 0) + 1);
   for (const e of db.history) {
     if (e.day !== today || done.has(e.id)) continue;
     done.add(e.id);
-    const key = [e.deck, e.first].join(':');
-    usage.set(key, (usage.get(key) || 0) + 1);
+    const kind = e.first ? 'new:' : 'review:';
+    add(local, kind + e.deck);
+    const root = roots.get(e.deck);
+    if (root) add(shared, kind + root.id);
   }
-  const deck = new Map(db.decks.map((d) => [d.id, d])),
-    progress = new Map(db.progress.map((p) => [p.id, p]));
-  const list = db.cards
-    .map((c) => ({ c, s: progress.get(c.id) }))
-    .filter(({ s }) => !s || s.due <= now);
-  list.sort((a, b) => (a.s?.due ?? Infinity) - (b.s?.due ?? Infinity));
-  return list.filter(({ c, s }) => {
-    if (done.has(c.id)) return true; // reaprendizaje, sin consumir otra plaza
-    const d = deck.get(c.deck),
-      key = [d.id, !s].join(':'),
-      used = usage.get(key) || 0;
-    usage.set(key, used + 1);
-    return used < (s ? d.limitReview : d.limitNew);
-  });
+  const progress = new Map(db.progress.map((p) => [p.id, p]));
+  const pending = [],
+    fresh = [],
+    positions = new Map();
+  for (const c of db.cards) {
+    const s = progress.get(c.id);
+    if (s) {
+      if (s.due <= now) pending.push({ c, s });
+    } else {
+      // Alternar temas en las sesiones conjuntas, manteniendo el orden de cada tema.
+      const index = positions.get(c.deck) ?? local.get('new:' + c.deck) ?? 0;
+      positions.set(c.deck, index + 1);
+      (fresh[index] ??= []).push({ c, s });
+    }
+  }
+  pending.sort((a, b) => a.s.due - b.s.due);
+  const candidates = pending.concat(fresh.flat());
+  const remaining = (id) => {
+    const root = roots.get(id);
+    return {
+      newCards: Math.max(0, root.totalNew - (shared.get('new:' + root.id) || 0)),
+      reviews: Math.max(0, root.totalReview - (shared.get('review:' + root.id) || 0)),
+    };
+  };
+  function select(scope = '') {
+    const ids = branch(db.decks, scope);
+    const direct = new Map(),
+      totals = new Map();
+    for (const d of db.decks) {
+      if (!ids.has(d.id)) continue;
+      direct.set(d.id, {
+        newCards: d.limitNew - (local.get('new:' + d.id) || 0),
+        reviews: d.limitReview - (local.get('review:' + d.id) || 0),
+      });
+      const root = roots.get(d.id);
+      if (!totals.has(root.id)) totals.set(root.id, remaining(root.id));
+    }
+    let limited = false;
+    const items = candidates.filter(({ c, s }) => {
+      if (!ids.has(c.deck)) return false;
+      if (done.has(c.id)) return true; // reintento del mismo día
+      const key = s ? 'reviews' : 'newCards';
+      const here = direct.get(c.deck),
+        total = totals.get(roots.get(c.deck).id);
+      if (here[key] <= 0 || total[key] <= 0) {
+        limited = true;
+        return false;
+      }
+      here[key]--;
+      total[key]--;
+      return true;
+    });
+    return { items, limited };
+  }
+  return { select, remaining };
+}
+export function queue(db, now = Date.now(), scope = '') {
+  return dailyPlan(db, now).select(scope).items;
 }

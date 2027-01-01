@@ -233,6 +233,10 @@ main {
   background: #392888;
   box-shadow: 0 9px 23px #4734831a;
 }
+.banner + small {
+  margin-top: 10px;
+  text-align: center;
+}
 .banner:before,
 .banner:after {
   position: absolute;

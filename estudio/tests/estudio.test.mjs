@@ -194,3 +194,105 @@ test('El contenido importado se presenta como texto plano y la solución se ocul
   reveal(s.item);
   assert.ok(study(s).includes('&lt;img src=x&gt;'));
 });
+
+function course(size = 30) {
+  const decks = [
+    { id: 'c1', name: 'English — C1 Advanced' },
+    { id: 'prep', parent: 'c1', name: 'Preposiciones dependientes' },
+    { id: 'v', parent: 'prep', name: 'Verbo + preposición' },
+    { id: 'adj', parent: 'prep', name: 'Adjetivo + preposición' },
+    { id: 'n', parent: 'prep', name: 'Sustantivo + preposición' },
+    { id: 'coll', parent: 'c1', name: 'Colocaciones' },
+    { id: 'adv', parent: 'coll', name: 'Adverbio + adjetivo' },
+    { id: 'other', name: 'Otro mazo' },
+  ];
+  const cards = ['v', 'adj', 'n', 'adv', 'other'].flatMap((deck) =>
+    Array.from({ length: size }, (_, i) => ({
+      id: deck + i,
+      deck,
+      front: deck + i,
+      back: 'respuesta',
+      type: 'basic',
+    })),
+  );
+  return preview(empty(), { schema: sample.schema, decks, cards }).next;
+}
+test('Cualquier tema puede consumir el cupo del mazo, incluso desde otra sección', () => {
+  const db = course();
+  const count = (id) => queue(db, now, id).length;
+  assert.equal(count(''), 30);
+  assert.equal(count('c1'), 20);
+  assert.equal(count('prep'), 20);
+  assert.equal(count('adv'), 10);
+  assert.equal(new Set(queue(db, now, 'c1').map((x) => x.c.deck)).size, 4);
+  const learn = (id, n) =>
+    queue(db, now, id)
+      .slice(0, n)
+      .forEach(({ c }) => record(db, c, 'front', 2, null, now));
+  learn('adv', 10);
+  assert.equal(count('coll'), 0);
+  assert.equal(count('prep'), 10);
+  learn('n', 7);
+  assert.equal(count('v'), 3);
+  assert.equal(count('adj'), 3);
+  assert.equal(count('c1'), 3);
+  learn('adj', 3);
+  assert.equal(count('v'), 0);
+  assert.equal(count('c1'), 0);
+  assert.equal(count(''), 10);
+  const midnight = new Date(2026, 4, 6).getTime();
+  assert.equal(queue(db, midnight, 'c1').length, 20);
+});
+test('Hasta 50 repasos por tema y 100 por mazo, independientes de nuevas y reintentos', () => {
+  const db = course(75);
+  for (const c of db.cards)
+    if (!c.id.endsWith('0') && c.deck !== 'other') record(db, c, 'front', 2, null, now - 86400000);
+  const reviews = (id) => queue(db, now, id).filter((x) => x.s);
+  assert.equal(reviews('c1').length, 100);
+  assert.equal(reviews('v').length, 50);
+  for (const id of ['adv', 'n'])
+    for (const { c } of reviews(id)) record(db, c, 'front', c.id === 'adv1' ? 0 : 2, null, now);
+  assert.equal(reviews('adj').length, 0);
+  assert.equal(queue(db, now, 'c1').length, 20);
+  assert.deepEqual(
+    queue(db, now + 300000, 'c1')
+      .filter((x) => x.s)
+      .map((x) => x.c.id),
+    ['adv1'],
+  );
+  for (const { c } of queue(db, now, 'c1')) record(db, c, 'front', 2, null, now);
+  assert.equal(queue(db, now, 'c1').length, 0);
+  assert.equal(queue(db, now + 300000, 'c1').length, 1);
+});
+test('Los límites locales de una sección solo afectan a sus tarjetas directas', () => {
+  const db = course();
+  db.decks[0].totalNew = 6;
+  db.decks[1].limitNew = 0;
+  db.cards[0].deck = 'prep';
+  assert.equal(queue(db, now, 'prep').length, 6);
+  assert.ok(queue(db, now, 'prep').every((x) => x.c.deck !== 'prep'));
+  db.decks[0].totalNew = 0;
+  assert.equal(queue(db, now, 'adj').length, 0);
+  assert.equal(queue(db, now).length, 10);
+});
+test('Los respaldos antiguos conservan el progreso y los límites personalizados', () => {
+  const db = course();
+  record(db, db.cards[0], 'front', 2, null, now);
+  for (const d of db.decks) {
+    delete d.totalNew;
+    delete d.totalReview;
+    d.limitReview = d.id === 'v' ? 37 : 60;
+  }
+  const upgraded = restore(backup(db));
+  assert.equal(upgraded.decks[2].limitReview, 37);
+  assert.equal(upgraded.decks[3].limitReview, 50);
+  assert.equal(upgraded.decks[0].totalReview, 100);
+  assert.equal(queue(upgraded, now, 'c1').length, 19);
+  Object.assign(upgraded.decks[0], { totalNew: 4, totalReview: 25, limitReview: 60 });
+  const copy = restore(backup(upgraded));
+  assert.deepEqual(copy, upgraded);
+  assert.equal(queue(copy, now, 'c1').length, 3);
+  assert.equal(content(copy).decks[0].totalNew, undefined);
+  copy.decks[0].totalReview = -1;
+  assert.throws(() => restore(backup(copy)), /totalReview/);
+});

@@ -1,5 +1,17 @@
-import { label, day, unique, types, formats, grades, branch, byId, pathOf, track } from './model.js';
-import { btn, icon, ib, esc, num, options, opt, deckOptions, select, tick } from './ui.js';
+import {
+  dailyPlan,
+  label,
+  day,
+  unique,
+  types,
+  formats,
+  grades,
+  branch,
+  byId,
+  pathOf,
+  track,
+} from './model.js';
+import { level, btn, icon, ib, esc, num, options, opt, deckOptions, select, tick } from './ui.js';
 
 const date = (t) =>
   new Intl.DateTimeFormat('es-MX', {
@@ -20,34 +32,44 @@ const formatName = (f) =>
 export const back = (a, t) => btn(a, t, 'back', 'link');
 export const title = (text, actions = '') =>
   `<div class="row section"><h2>${esc(text)}</h2><div class="row wrapline">${actions}</div></div>`;
-function banner(q, total, deckId, upcoming) {
+function banner(q, total, deckId, heading, upcoming, limited) {
   const n = q.filter((x) => !x.s).length;
-  const header = q.length ? available(q.length) : total ? 'Todo al día' : 'Empieza a estudiar';
+  const header = q.length
+    ? available(q.length)
+    : limited
+      ? 'Límite diario alcanzado'
+      : total
+        ? 'Todo al día'
+        : 'Empieza a estudiar';
   const subtitle = q.length
     ? num(n, 'nueva') + ' · ' + (q.length - n) + ' por repasar'
     : !total
       ? 'Crea o importa tu primera tarjeta.'
       : upcoming;
   return `<section class="banner">
-    <div class="row eyebrow">${icon('calendar')}${deckId ? 'En este mazo' : 'Para hoy'}</div>
+    <div class="row eyebrow">${icon('calendar')}${heading}</div>
     <h2>${header}</h2><p>${esc(subtitle)}</p>
     ${q.length ? btn('start', 'Estudiar ahora', 'play', 'bright', deckId) : total ? btn('stats', 'Ver progreso', 'stats', 'bright', deckId) : btn(deckId ? 'card' : 'add', deckId ? 'Nueva tarjeta' : 'Nuevo mazo', 'plus', 'bright', deckId)}
   </section>`;
 }
-export function overview(db, q, deckId) {
+export function overview(db, deckId) {
+  const now = Date.now(),
+    plan = dailyPlan(db, now);
+  const child = level(db.decks, deckId);
+  const quota = deckId && plan.remaining(deckId);
   const d = byId(db.decks, deckId),
     ids = branch(db.decks, deckId);
   const cards = db.cards.filter((c) => ids.has(c.deck)),
     progress = new Map(db.progress.map((s) => [s.id, s]));
   const owned = cards.filter((c) => c.deck === deckId);
-  const due = q.filter((x) => ids.has(x.c.deck));
+  const { items: due, limited } = plan.select(deckId);
+  const current = d && level(db.decks, d.parent);
   let next = Infinity;
   for (const c of cards) next = Math.min(next, progress.get(c.id)?.due || 0);
   const sub = db.decks.filter((x) => x.parent === (deckId || null));
-  const maxed =
-    next <= Date.now()
-      ? 'Límite diario alcanzado. Revisa los ajustes del mazo.'
-      : 'Siguiente repaso: ' + date(next === Infinity ? Date.now() : next);
+  const maxed = limited
+    ? 'El cupo se renueva a medianoche.'
+    : 'Siguiente repaso: ' + date(next === Infinity ? Date.now() : next);
   return (
     (d
       ? btn(
@@ -59,31 +81,37 @@ export function overview(db, q, deckId) {
         ) +
         title(
           d.name,
-          ib('edit', 'Ajustes del mazo', 'settings', d.id) +
+          ib('edit', 'Ajustes ' + current.of, 'settings', d.id) +
             btn('card', 'Tarjeta', 'plus', 'primary', d.id),
         )
       : '') +
-    banner(due, cards.length, deckId, maxed) +
+    banner(due, cards.length, deckId, d ? current.banner : 'Para hoy', maxed, limited) +
+    (d
+      ? `<small>Cupo restante del mazo · ${num(quota.newCards, 'nueva')} · ${num(quota.reviews, 'repaso')}</small>`
+      : '') +
     title(
-      d ? 'Submazos' : 'Mis mazos',
-      btn('add', d ? 'Submazo' : 'Nuevo mazo', 'plus', 'soft', deckId),
+      d ? child.plural : 'Mis mazos',
+      btn('add', d ? child.name : child.create, 'plus', 'soft', deckId),
     ) +
     `<div class="decks">${sub
       .map((x) => {
         const descendants = branch(db.decks, x.id);
         const count = cards.filter((c) => descendants.has(c.deck)).length;
-        const pending = due.filter((z) => descendants.has(z.c.deck)).length;
+        const childPlan = plan.select(x.id);
+        const pending = childPlan.items.length;
+        const children = db.decks.filter((y) => y.parent === x.id).length;
+        const kind = level(db.decks, x.id);
         return `<article class="panel deck">
         <button data-a="deck" data-id="${x.id}" class="deckmain">
         <i class="cover tone${x.color}"></i><span class="grow"><strong>${esc(x.name)}</strong>
-        <small>${esc([x.category, available(count), descendants.size > 1 ? num(descendants.size - 1, 'submazo') : ''].filter(Boolean).join(' · '))}</small></span></button>
-        <div class="row deckend">${pending ? btn('start', pending + ' hoy', 'play', 'link', x.id) : btn('deck', count ? 'Al día' : 'Abrir', 'next', 'link', x.id)}
+        <small>${esc([x.category, available(count), children ? num(children, kind.name.toLowerCase(), kind.plural.toLowerCase()) : ''].filter(Boolean).join(' · '))}</small></span></button>
+        <div class="row deckend">${pending ? btn('start', pending + ' hoy', 'play', 'link', x.id) : btn('deck', childPlan.limited ? 'Límite' : count ? 'Al día' : 'Abrir', 'next', 'link', x.id)}
         ${ib('edit', 'Ajustes de ' + x.name, 'more', x.id)}</div>
       </article>`;
       })
       .join('')}</div>` +
     (d
-      ? title('Tarjetas del mazo', btn('library', 'Buscar', 'search', 'link', d.id)) +
+      ? title('Tarjetas ' + current.of, btn('library', 'Buscar', 'search', 'link', d.id)) +
         cardList(db, owned, progress)
       : !sub.length
         ? `<p class="empty">También puedes importar un archivo desde Archivos.</p>`
@@ -118,7 +146,7 @@ export function library(db, f) {
     `<form id="filter" role="search">
   <label class="search">${icon('search')}<input name="q" type="search" placeholder="Buscar en las tarjetas" aria-label="Buscar" value="${esc(f.q)}"></label>
   <div class="filters">
-    ${select('deck', 'Mazo', opt('', 'Todos', f.deck) + deckOptions(db.decks, f.deck))}
+    ${select('deck', 'Ubicación', opt('', 'Todos', f.deck) + deckOptions(db.decks, f.deck))}
     ${select(
       'category',
       'Categoría',
@@ -176,7 +204,7 @@ export function stats(db, deckId, mode, approach) {
   return (
     title('Progreso') +
     `<form id="stats" class="two">
-    ${select('deck', 'Mazo actual', opt('', 'Todos') + deckOptions(db.decks, deckId))}
+    ${select('deck', 'Ubicación actual', opt('', 'Todos') + deckOptions(db.decks, deckId))}
     ${select('approach', 'Modo de estudio', opt('', 'Todos') + options({ adaptive: 'Adaptativo', mixed: 'Mixto', fixed: 'Fijo' }, approach))}
     ${select('mode', 'Formato', opt('', 'Todos') + options(formats, mode))}</form>
     <div class="two">${trackStats('recognition', 'Reconocimiento')}${trackStats('recall', 'Recuperación activa')}</div>
@@ -211,7 +239,7 @@ export function files(db) {
     </section>
     <section class="panel block group">
     <h3>Exportar contenido</h3>
-    ${select('scope', 'Mazo y sus submazos', opt('', 'Todos') + deckOptions(db.decks))}
+    ${select('scope', 'Mazo, sección o tema', opt('', 'Todos') + deckOptions(db.decks))}
     <div class="two">${btn('json', 'JSON', 'down', 'soft')}${btn('csv', 'CSV', 'down', 'soft')}</div>
     <small>JSON incluye los mazos. CSV solo incluye tarjetas y sus IDs de mazo. Ninguno incluye el historial.</small></section>
     <section class="panel block group">
@@ -223,7 +251,7 @@ export function files(db) {
 }
 export function reviewHTML(result, update) {
   const { log, next, added } = result;
-  return `<form id="confirmImport"><p>${num(added, 'mazo nuevo', 'mazos nuevos')} · ${num(log.filter((x) => x.status === 'Nueva').length, 'nueva')} · ${log.filter((x) => x.status === 'Actualizar').length} a actualizar · ${num(log.filter((x) => x.status.startsWith('Omitir')).length, 'omitida')}</p>
+  return `<form id="confirmImport"><p>${num(added, 'ubicación nueva', 'ubicaciones nuevas')} · ${num(log.filter((x) => x.status === 'Nueva').length, 'nueva')} · ${log.filter((x) => x.status === 'Actualizar').length} a actualizar · ${num(log.filter((x) => x.status.startsWith('Omitir')).length, 'omitida')}</p>
     ${tick('update', 'Actualizar tarjetas con el mismo ID', update)}
     <small>Se conserva el progreso. Otro ID con el mismo anverso dentro del mazo se omite. Los ajustes y nombres de mazos existentes se conservan.</small>
     <div class="list preview">${log.map(({ c, status }) => `<div class="item"><span class="grow"><small>${status} · ${esc(pathOf(next.decks, c.deck))} · ${esc(c.id)}</small><b>${esc(c.front)}</b><small>${esc(c.back || c.answers.join(' / '))}</small></span></div>`).join('')}</div>

@@ -1,4 +1,4 @@
-import { pathOf, prefs, formats, types, branch } from './model.js';
+import { lineage, pathOf, prefs, formats, types, branch } from './model.js';
 export const esc = (s) =>
   String(s ?? '')
     .replaceAll('&', '&amp;')
@@ -54,12 +54,34 @@ export const tick = (k, t, v = false) =>
   `<label class="tick"><input type="checkbox" name="${k}" ${v ? 'checked' : ''}>${t}</label>`;
 export const foot = (label, del = '', id = '') =>
   `<footer>${del ? btn(del, 'Eliminar', '', 'danger', id) : ''}<button class="primary">${label}</button></footer>`;
+const levels = [
+  { name: 'Mazo', plural: 'Mazos', create: 'Nuevo mazo', banner: 'En este mazo', of: 'del mazo' },
+  {
+    name: 'Sección',
+    plural: 'Secciones',
+    create: 'Nueva sección',
+    banner: 'En esta sección',
+    of: 'de la sección',
+  },
+  { name: 'Tema', plural: 'Temas', create: 'Nuevo tema', banner: 'En este tema', of: 'del tema' },
+  {
+    name: 'Subtema',
+    plural: 'Subtemas',
+    create: 'Nuevo subtema',
+    banner: 'En este subtema',
+    of: 'del subtema',
+  },
+];
+export const level = (decks, parent) =>
+  levels[Math.min(lineage(decks, parent).length, levels.length - 1)];
+const limitField = (key, title, d) =>
+  line(key, title, d[key], 'type="number" min="0" max="9999" required');
 export function deckEditor(db, d = { ...prefs }, parent = '') {
   const omit = d.id ? branch(db.decks, d.id) : new Set(),
     candidates = db.decks.filter((x) => !omit.has(x.id));
   return `<form id="deckForm" data-id="${d.id || ''}">
     ${line('name', 'Nombre', d.name, 'required maxlength="140" placeholder="Ej. Inglés avanzado"')}
-    ${select('parent', 'Dentro de', opt('', 'Sin mazo superior', '') + deckOptions(candidates, d.parent || parent))}
+    ${select('parent', 'Dentro de', opt('', 'Nivel principal', '') + deckOptions(candidates, d.parent || parent))}
     ${line('category', 'Categoría', d.category ?? db.decks.find((x) => x.id === parent)?.category, 'list="categories" placeholder="Ej. Idiomas"')}
     <datalist id="categories">${db.decks.map((x) => opt(x.category, x.category)).join('')}</datalist>
     <fieldset><legend>Color de portada</legend><div class="row colors">${['Violeta', 'Verde', 'Naranja', 'Azul', 'Rosa', 'Gris'].map((v, i) => `<label><input aria-label="${v}" type="radio" name="color" value="${i}" ${i === (d.color ?? db.decks.length % 6) ? 'checked' : ''}><i class="cover tone${i}"></i></label>`).join('')}</div></fieldset>
@@ -69,19 +91,22 @@ export function deckEditor(db, d = { ...prefs }, parent = '') {
     <div id="adaptive">${line('threshold', 'Puntos para subir de nivel', d.threshold, 'type="number" min="1" max="10" required')}
     <small>4 opciones → 6 opciones → escribir. Bien y Fácil suman 1 punto. Difícil resta 1. Otra vez o un error reinician la progresión. Solo se usan formatos habilitados. Las reversibles alternan caras.</small></div>
     <small id="mixed">Se alternan los formatos de cada tarjeta en el orden configurado.</small>
-    <fieldset><legend>Límites diarios por mazo</legend><div class="two">
-    ${line('limitNew', 'Nuevas', d.limitNew, 'type="number" min="0" max="9999" required')}
-    ${line('limitReview', 'Por repasar', d.limitReview, 'type="number" min="0" max="9999" required')}</div></fieldset>
+    <fieldset id="shared"><legend>Límites diarios de todo el mazo</legend><div class="two">
+    ${limitField('totalNew', 'Nuevas', d)}${limitField('totalReview', 'Repasos', d)}</div>
+    <small>Incluyen las tarjetas de todas las secciones y temas.</small></fieldset>
+    <fieldset><legend>Tarjetas guardadas aquí · por día</legend><div class="two">
+    ${limitField('limitNew', 'Nuevas', d)}${limitField('limitReview', 'Repasos', d)}</div>
+    <small>Solo se aplican a las tarjetas guardadas directamente aquí. También cuentan para el total del mazo.</small></fieldset>
     <details><summary>Al corregir, distinguir…</summary>
     ${tick('matchCase', 'Mayúsculas y minúsculas', d.matchCase)}
     ${tick('spaces', 'Espacios', d.spaces)}${tick('punctuation', 'Puntuación', d.punctuation)}
     <small>Sin marcar, las diferencias se ignoran. La app recorta los espacios exteriores de los datos importados.</small></details>
-    ${foot('Guardar mazo', d.id ? 'deleteDeck' : '', d.id)}</form>`;
+    ${foot('Guardar', d.id ? 'deleteDeck' : '', d.id)}</form>`;
 }
 export function cardEditor(db, c = {}, deckId) {
   const m = c.modes || [];
   return `<form id="cardForm" data-id="${c.id || ''}">
-  ${select('deck', 'Mazo', deckOptions(db.decks, c.deck || deckId))}
+  ${select('deck', 'Ubicación', deckOptions(db.decks, c.deck || deckId))}
   ${select('type', 'Tipo de tarjeta', options(types, c.type))}
   ${area('front', 'Pregunta o anverso', c.front, 'required')}
   <small id="gapHelp">Escribe ___ una vez donde quieras el hueco. Ej. I agree ___ you.</small>
@@ -107,6 +132,7 @@ export function syncForm(form, reset = false) {
   const q = (k) => form.elements.namedItem(k);
   const hide = (k, v) => (form.querySelector('#' + k).hidden = v);
   if (form.id === 'deckForm') {
+    hide('shared', !!q('parent').value);
     for (const mode of ['mixed', 'adaptive', 'fixed']) hide(mode, q('mode').value !== mode);
   }
   if (form.id === 'cardForm') {

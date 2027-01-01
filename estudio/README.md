@@ -134,7 +134,14 @@ En **Mazos → ⋯** puedes cambiar el modo, los límites y la sensibilidad a ma
 - **Mixto.** Alterna los formatos de cada tarjeta entre sus sucesivos repasos.
 - **Adaptativo.** Avanza de 4 opciones a 6 y después a escritura, saltando formatos ausentes. Las reversibles alternan caras. El umbral inicial es de dos puntos por etapa y se puede cambiar entre 1 y 10. Bien y Fácil suman un punto, Difícil resta uno hasta un mínimo de cero. Un error u Otra vez reinician la progresión.
 
-Al estudiar un mazo se incluyen sus descendientes. Cada uno conserva sus propios límites iniciales de 10 tarjetas nuevas y 60 por repasar al día. Los pendientes se sirven por vencimiento antes de las nuevas. Los reintentos del mismo día no consumen cupo adicional. Cada sesión toma las tarjetas disponibles al iniciarla. Vuelve a **Mazos** para iniciar otra cuando haya vencido el intervalo.
+La jerarquía es **Mazo → Sección → Tema**. Puedes crear subtemas si necesitas más niveles. La estructura de importación sigue usando `parent`.
+
+- En **⋯** del mazo principal se ajusta el límite diario compartido de **20 nuevas y 100 repasos** para todo su contenido. Cada mazo principal tiene su propio cupo.
+- En **⋯** de cada tema puedes ajustar el límite de **10 nuevas y 50 repasos** para sus tarjetas. Si guardas tarjetas directamente en un mazo o una sección, sus límites locales solo se aplican a esas tarjetas. Una sección sin tarjetas directas no impone un tope adicional a sus temas.
+- Al abrir una sección o un tema, el contador muestra cuántas tarjetas podrías estudiar allí con el cupo restante del mazo. Los contadores de temas hermanos no se suman. Si quedan 3 plazas, puedes usarlas en cualquier tema con cupo.
+- Al abrir datos o respaldos anteriores, el antiguo valor de 60 repasos pasa a 50. Se respetan los demás valores configurados. Puedes volver a elegir 60.
+
+Los pendientes se sirven por vencimiento antes de las nuevas. Los reintentos del mismo día no consumen cupo adicional. Cada sesión toma las tarjetas disponibles al iniciarla. Vuelve a **Mazos** para iniciar otra cuando haya vencido el intervalo.
 
 La app guarda el repaso al tocar una de las cuatro valoraciones. El resultado automático se registra por separado. Un error vuelve en cinco minutos con cualquier valoración. La respuesta manual queda sin calificación automática. Los intervalos se calculan localmente con una regla de crecimiento por tarjeta.
 
@@ -151,9 +158,9 @@ Los intervalos en días se redondean al entero más cercano y crecen al menos un
 
 Los datos se guardan en IndexedDB, en `mis-apps-estudio-v1`. No hay cuentas ni sincronización. Si otra pestaña ha guardado cambios, se impide sobrescribirlos desde una versión anterior. Recarga para verlos. Usa siempre el mismo navegador y modo de acceso. Borrar datos del sitio o cambiar de dispositivo puede dejarte sin acceso a los repasos.
 
-- **Archivos → Exportar contenido** permite compartir todas las tarjetas o un mazo con sus submazos. El JSON y el CSV de tarjetas excluyen preferencias e historial.
+- **Archivos → Exportar contenido** permite compartir todas las tarjetas o un mazo con sus secciones y temas. El JSON y el CSV de tarjetas excluyen preferencias e historial.
 - **Archivos → Descargar respaldo** guarda mazos, preferencias, tarjetas, programación, historial y tema en un archivo `mi-estudio/backup/v1`. Guárdalo en privado fuera del repositorio. Hazlo periódicamente y antes de eliminar material.
-- **Restaurar respaldo** valida el archivo y solicita confirmación antes de reemplazar todo Mi estudio. Eliminar una tarjeta también borra sus repasos. Eliminar un mazo elimina sus submazos. Las otras dos aplicaciones mantienen sus propios datos.
+- **Restaurar respaldo** valida el archivo y solicita confirmación antes de reemplazar todo Mi estudio. Eliminar una tarjeta también borra sus repasos. Eliminar un mazo elimina sus secciones y temas. Las otras dos aplicaciones mantienen sus propios datos.
 
 ## Desarrollo
 

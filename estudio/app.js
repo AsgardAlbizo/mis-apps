@@ -1,7 +1,19 @@
 import { byId, branch, day, empty, label, pathOf, queue, record, uid, unique } from './model.js';
 import { card, deck, content, backup, restore, csv, parseCSV, preview } from './transfer.js';
 import { connect, save } from './storage.js';
-import { btn, ib, esc, num, deckEditor, cardEditor, select, options, foot, syncForm } from './ui.js';
+import {
+  btn,
+  ib,
+  esc,
+  num,
+  level,
+  deckEditor,
+  cardEditor,
+  select,
+  options,
+  foot,
+  syncForm,
+} from './ui.js';
 import { overview, library, results, stats, files, reviewHTML } from './views.js';
 import { prepare, reveal, study } from './study.js';
 
@@ -73,7 +85,7 @@ function render() {
     .join('');
   main.innerHTML =
     tab === 'home'
-      ? overview(db, queue(db), deckId)
+      ? overview(db, deckId)
       : tab === 'library'
         ? library(db, filter)
         : tab === 'stats'
@@ -105,10 +117,7 @@ function showRoute(next) {
   window.scrollTo(0, 0);
 }
 function reviewQueue(id) {
-  const ids = branch(db.decks, id);
-  return queue(db)
-    .filter((x) => ids.has(x.c.deck))
-    .map((x) => x.c.id);
+  return queue(db, Date.now(), id).map((x) => x.c.id);
 }
 function restoreRoute() {
   const next = history.state?.study || root;
@@ -174,7 +183,7 @@ function importText(input, isBackup = false, asCSV = false) {
     plan = { next };
     confirmAction(
       '¿Restaurar la copia?',
-      `Se reemplazarán todos los datos de Mi estudio por ${num(next.decks.length, 'mazo')}, ${num(next.cards.length, 'tarjeta')} y ${num(next.history.length, 'repaso')}. Guarda una copia de tus datos actuales antes de continuar.`,
+      `Se reemplazarán todos los datos de Mi estudio por ${num(next.decks.length, 'ubicación', 'ubicaciones')}, ${num(next.cards.length, 'tarjeta')} y ${num(next.history.length, 'repaso')}. Guarda una copia de tus datos actuales antes de continuar.`,
       'applyBackup',
       '',
       'Restaurar',
@@ -215,7 +224,7 @@ async function action(b) {
         'Preferencias',
         `<form id="settings">
       ${select('theme', 'Apariencia', options({ system: 'Según el sistema', light: 'Claro', dark: 'Oscuro' }, db.theme))}
-      <small>Cada mazo tiene sus propios límites y ajustes de repaso. Puedes cambiarlos desde el menú de tres puntos.</small>
+      <small>Usa los tres puntos del mazo para cambiar el límite diario compartido. En cada tema puedes ajustar su propio límite.</small>
       <p>Los datos se guardan en este navegador. En Archivos puedes descargar un respaldo con tu progreso.</p>
       ${foot('Guardar')}</form>`,
       );
@@ -226,9 +235,11 @@ async function action(b) {
     case 'stats':
       return go('stats', id);
     case 'add':
-      return modal(id ? 'Nuevo submazo' : 'Nuevo mazo', deckEditor(db, undefined, id));
-    case 'edit':
-      return modal('Editar mazo', deckEditor(db, byId(db.decks, id)));
+      return modal(level(db.decks, id).create, deckEditor(db, undefined, id));
+    case 'edit': {
+      const d = byId(db.decks, id);
+      return modal('Editar ' + level(db.decks, d.parent).name.toLowerCase(), deckEditor(db, d));
+    }
     case 'card': {
       const c = b.classList.contains('item') ? byId(db.cards, id) : undefined;
       return modal(
@@ -240,8 +251,8 @@ async function action(b) {
       const ids = branch(db.decks, id),
         n = db.cards.filter((c) => ids.has(c.deck)).length;
       return confirmAction(
-        '¿Eliminar el mazo?',
-        `Se eliminarán «${byId(db.decks, id).name}», sus ${num(ids.size - 1, 'submazo')}, ${num(n, 'tarjeta')} y su historial. Esta acción es permanente.`,
+        '¿Eliminar «' + byId(db.decks, id).name + '»?',
+        `Se eliminará todo el contenido de esta ubicación y sus niveles inferiores, con ${num(n, 'tarjeta')} y su historial. Esta acción es permanente.`,
         'eraseDeck',
         id,
       );
@@ -338,6 +349,8 @@ async function submit(form) {
           matchCase: !!v.matchCase,
           punctuation: !!v.punctuation,
           spaces: !!v.spaces,
+          totalNew: +v.totalNew,
+          totalReview: +v.totalReview,
           limitReview: +v.limitReview,
           limitNew: +v.limitNew,
           threshold: +v.threshold,
@@ -352,11 +365,11 @@ async function submit(form) {
           (x) => x.id !== d.id && label(x.name) === label(d.name) && x.parent === d.parent,
         )
       )
-        throw Error('Ya hay un mazo con este nombre en este nivel.');
+        throw Error('Ya existe ese nombre en este nivel.');
       await commit(next);
       if (!id) await go('home', d.id);
       else render();
-      message('Mazo guardado.');
+      message('Cambios guardados.');
       return;
     }
     case 'cardForm': {
@@ -435,6 +448,7 @@ async function init() {
   const loaded = await connect();
   if (loaded) {
     db = loaded.data;
+    db.decks = db.decks.map((d) => deck(d, true));
     rev = loaded.rev;
   } else {
     const response = await fetch('./ejemplos.json');
