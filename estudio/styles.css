@@ -682,6 +682,41 @@ footer button:only-child {
   padding: clamp(20px, 5vw, 42px);
   text-align: center;
 }
+.exercise-meta:has(.level) {
+  display: grid;
+  grid-template-columns: minmax(3rem, 1fr) auto minmax(3rem, 1fr);
+  align-items: center;
+  column-gap: 6px;
+}
+.exercise-meta small {
+  grid-column: 2;
+}
+.level {
+  justify-self: end;
+  max-width: 100%;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 650;
+  line-height: 1.4;
+  color: var(--muted);
+  background: color-mix(in srgb, currentColor 10%, var(--paper));
+}
+.level[data-level='B2+' i] {
+  color: #11694c;
+}
+.level[data-level='C1' i] {
+  color: #245faa;
+}
+.level[data-level='C2' i] {
+  color: var(--ink);
+}
+:root[data-theme='dark'] .level[data-level='B2+' i] {
+  color: var(--ok);
+}
+:root[data-theme='dark'] .level[data-level='C1' i] {
+  color: #91c4ff;
+}
 .exercise h2 {
   margin: 28px auto 34px;
   font-size: clamp(1.4rem, 4vw, 2rem);

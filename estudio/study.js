@@ -58,6 +58,7 @@ function solution(s) {
 export function study(session) {
   const { pos, ids, item } = session;
   const { deck, c, format, options, shown } = item;
+  const level = c.level?.trim();
   let prompt = esc(format === 'reverse' ? c.back : c.front);
   if (c.type === 'cloze')
     prompt = prompt.replace(
@@ -75,7 +76,10 @@ export function study(session) {
   <div class="row spread">${ib('quit', 'Salir de la sesión', 'close')}<b>${esc(deck.name)}</b><small>${pos + 1} / ${ids.length}</small></div>
   <progress value="${pos + 1}" max="${ids.length}"></progress>
   <article class="panel exercise">
-    <small>${formats[format]}${c.manual && format === 'open' ? ' · Corrección manual' : ''}</small>
+    <div class="exercise-meta">
+      <small>${formats[format]}${c.manual && format === 'open' ? ' · Corrección manual' : ''}</small>
+      ${level ? `<span class="level" data-level="${esc(level)}" title="Nivel de dificultad">${esc(level)}</span>` : ''}
+    </div>
     <h2 dir="auto">${prompt}</h2>
     ${shown ? solution(item) : controls}
   </article>${shown ? ratings(item) : ''}</div>`;
