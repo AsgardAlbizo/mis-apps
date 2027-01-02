@@ -241,7 +241,9 @@ test('Cualquier tema puede consumir el cupo del mazo, incluso desde otra secció
   assert.equal(count('c1'), 0);
   assert.equal(count(''), 10);
   const midnight = new Date(2026, 4, 6).getTime();
-  assert.equal(queue(db, midnight, 'c1').length, 20);
+  const nextDay = queue(db, midnight, 'c1');
+  assert.equal(nextDay.filter((x) => !x.s).length, 20);
+  assert.equal(nextDay.filter((x) => x.s).length, 20);
 });
 test('Hasta 50 repasos por tema y 100 por mazo, independientes de nuevas y reintentos', () => {
   const db = course(75);
@@ -373,4 +375,51 @@ test('El límite pausa la tarjeta sin borrarla y permite retomar su programació
   assert.throws(() => restore(backup(db)), /límite/);
   delete db.viewLimit;
   assert.equal(restore(backup(db)).viewLimit, 20);
+});
+
+test('1 día vence a la medianoche local y mantiene la etiqueta y la vista siguiente', () => {
+  const db = init(),
+    c = db.cards[0];
+  const late = new Date(2026, 11, 31, 23, 50, 42, 123).getTime();
+  const midnight = new Date(2027, 0, 1).getTime();
+  const item = prepare(db, c.id, late);
+  reveal(item, 'with');
+  assert.match(study({ pos: 0, ids: [c.id], item }), /Bien<small>1 día<\/small>/);
+  record(db, c, item.format, 2, true, late);
+  assert.equal(db.progress[0].due, midnight);
+  assert.equal(db.history[0].due, midnight);
+  assert.ok(!queue(db, midnight - 1).some((x) => x.c.id === c.id));
+  assert.equal(queue(db, midnight)[0].c.id, c.id);
+  assert.equal(prepare(db, c.id, midnight).view.number, 2);
+  assert.equal(schedule(null, 2, true, midnight).due, new Date(2027, 0, 2).getTime());
+  assert.equal(schedule({ interval: 0 }, 2, true, late).due, midnight);
+  assert.deepEqual(restore(backup(db)), db);
+});
+
+test('La medianoche solo afecta a 1 día y respeta los intervalos en minutos', () => {
+  const late = new Date(2027, 0, 1, 23, 58).getTime();
+  for (const [grade, correct, minutes] of [
+    [0, true, 5],
+    [1, true, 20],
+    [2, false, 5],
+  ])
+    assert.equal(schedule(null, grade, correct, late).due, late + minutes * 60000);
+  assert.equal(schedule(null, 3, true, late).due, new Date(2027, 0, 5, 23, 58).getTime());
+  assert.equal(schedule({ interval: 1 }, 2, true, late).due, new Date(2027, 0, 3, 23, 58).getTime());
+});
+
+test('Las tarjetas anteriores de 1 día se habilitan a las 00:00 sin reescribir el respaldo', () => {
+  const db = init(),
+    c = db.cards[0];
+  record(db, c, 'choice4', 2, true, new Date(2026, 1, 28, 23, 50).getTime());
+  db.history[0].due = db.progress[0].due = new Date(2026, 2, 1, 23, 50).getTime();
+  const original = structuredClone(db),
+    loaded = restore(backup(db));
+  const midnight = new Date(2026, 2, 1).getTime();
+  assert.ok(!queue(loaded, midnight - 1).some((x) => x.c.id === c.id));
+  const [review] = queue(loaded, midnight, c.deck);
+  assert.equal(review.c.id, c.id);
+  assert.equal(review.s.due, midnight);
+  assert.deepEqual(db, original);
+  assert.deepEqual(restore(backup(loaded)), original);
 });

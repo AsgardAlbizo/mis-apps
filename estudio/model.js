@@ -114,7 +114,8 @@ export function schedule(s, grade, correct, at) {
   } else
     days = Math.min(3650, Math.max(s.interval + 1, Math.round(s.interval * [0, 1.3, 2.4, 3.4][grade])));
   const d = new Date(at);
-  if (days) d.setDate(d.getDate() + days);
+  if (days === 1) d.setHours(24, 0, 0, 0);
+  else if (days) d.setDate(d.getDate() + days);
   else d.setTime(at + minutes * 60000);
   return {
     due: d.getTime(),
@@ -183,6 +184,17 @@ export function viewSummary(db, now = Date.now()) {
   }
   return { count, paused };
 }
+// Los datos anteriores guardaban la hora original también para «1 día».
+// Ajustar solo la consulta conserva intactos el historial y los respaldos.
+export function scheduledProgress(db) {
+  return new Map(
+    db.progress.map((p) => {
+      if (p.interval !== 1) return [p.id, p];
+      const due = new Date(p.due).setHours(0, 0, 0, 0);
+      return [p.id, due === p.due ? p : { ...p, due }];
+    }),
+  );
+}
 // Una vista previa no reserva plazas. Solo la primera valoración del día consume
 // cupo en la ubicación de la tarjeta y en el mazo que la contiene.
 export function dailyPlan(db, now = Date.now()) {
@@ -201,7 +213,7 @@ export function dailyPlan(db, now = Date.now()) {
     const root = roots.get(e.deck);
     if (root) add(shared, kind + root.id);
   }
-  const progress = new Map(db.progress.map((p) => [p.id, p]));
+  const progress = scheduledProgress(db);
   const pending = [],
     fresh = [],
     positions = new Map();
@@ -256,7 +268,7 @@ export function dailyPlan(db, now = Date.now()) {
     });
     return { items, limited };
   }
-  return { select, remaining, views };
+  return { select, remaining, views, progress };
 }
 export function queue(db, now = Date.now(), scope = '') {
   // Ordenar una sola vez al empezar, después de aplicar los cupos y vencimientos.

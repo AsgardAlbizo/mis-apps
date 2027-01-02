@@ -1,5 +1,6 @@
 import {
   dailyPlan,
+  scheduledProgress,
   viewSummary,
   label,
   day,
@@ -61,7 +62,7 @@ export function overview(db, deckId) {
   const d = byId(db.decks, deckId),
     ids = branch(db.decks, deckId);
   const cards = db.cards.filter((c) => ids.has(c.deck)),
-    progress = new Map(db.progress.map((s) => [s.id, s]));
+    progress = plan.progress;
   const owned = cards.filter((c) => c.deck === deckId);
   const { items: due, limited } = plan.select(deckId);
   const current = d && level(db.decks, d.parent);
@@ -122,7 +123,7 @@ export function overview(db, deckId) {
         : '')
   );
 }
-function cardList(db, cards, views, progress = new Map(db.progress.map((s) => [s.id, s]))) {
+function cardList(db, cards, views, progress = scheduledProgress(db)) {
   return `<div class="list">${
     cards
       .map((c) => {

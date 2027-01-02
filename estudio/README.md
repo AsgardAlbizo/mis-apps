@@ -163,6 +163,8 @@ La app guarda el repaso al tocar una de las cuatro valoraciones. El resultado au
 | Bien | 1 día | × 2.4 |
 | Fácil | 4 días | × 3.4 |
 
+**1 día** significa mañana a las **00:00** en la hora local del dispositivo. Si estudias a las 23:50, la tarjeta estará disponible diez minutos después, sujeta a los cupos y las pausas habituales. También se aplica a las tarjetas ya programadas a un día, aunque el historial conserva la hora asignada originalmente. Los intervalos de varios días conservan la hora y los de minutos se cuentan desde la valoración.
+
 Los intervalos en días se redondean al entero más cercano y crecen al menos un día, con un tope de 3650 días. El calendario y los límites diarios usan la hora local del dispositivo. **Progreso** agrupa el historial por mazo actual, modo de estudio y formato de respuesta. Las opciones miden reconocimiento. La escritura y las flashcards cuentan como recuperación activa. Los porcentajes solo incluyen respuestas corregidas automáticamente.
 
 ## Datos y respaldos

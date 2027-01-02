@@ -528,7 +528,14 @@ async function init() {
   function refresh() {
     if (!busy && !session && !dialog.open && tab === 'home' && !document.hidden) render();
   }
-  setInterval(refresh, 60000);
+  // Alinear la actualización con el reloj para incluir el cambio de día.
+  function refreshOnMinute() {
+    setTimeout(() => {
+      refreshOnMinute();
+      refresh();
+    }, 60000 - (Date.now() % 60000));
+  }
+  refreshOnMinute();
   document.addEventListener('visibilitychange', refresh);
   window.addEventListener('pageshow', (e) => {
     if (e.persisted && !session && !dialog.open) location.reload();
